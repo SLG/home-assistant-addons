@@ -1,0 +1,24 @@
+diff --git a/spotify-sync/config.yaml b/spotify-sync/config.yaml
+index b172ae4..76dd802 100644
+--- a/spotify-sync/config.yaml
++++ b/spotify-sync/config.yaml
+@@ -1,6 +1,6 @@
+ slug: slg_spotify_sync
+ name: Spotify Sync
+-version: 1.7.0
++version: 1.6.0
+ url: https://github.com/SLG/home-assistant-addons
+ stage: stable
+ description: A tool for keeping a playlist up to date
+diff --git a/spotify-sync/package.json b/spotify-sync/package.json
+index 00da455..c07c254 100644
+--- a/spotify-sync/package.json
++++ b/spotify-sync/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "spotify-sync",
+-  "version": "1.7.0",
++  "version": "1.6.0",
+   "private": true,
+   "author": "SL Geertsema",
+   "license": "ISC",

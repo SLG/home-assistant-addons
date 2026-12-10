@@ -64,22 +64,26 @@ export class PlaylistSyncService {
         console.log('Now', new Date());
         console.log('Last synced', lastSync);
         const recentlyPlayed = (await this.spotifyWebApi.getMyRecentlyPlayedTracks({ limit: 50 })).body;
-        if (this.floppyScrobbler) {
-            console.log('Send recently played songs to Floppy');
-            try {
-                await this.floppyScrobbler.submit(recentlyPlayed.items);
-            } catch (err: any) {
-                // Never let a Floppy outage stop the playlist sync; unsent plays are retried next run.
-                console.error('Failed to send plays to Floppy', err?.message ?? err);
-            }
-        }
-        console.log('Remove recently played songs');
+        const recentCount = recentlyPlayed.items.length;
+        const recentSinceSync = recentlyPlayed.items.filter(item => new Date(item.played_at) > lastSync).length;
+        console.log(`Recently played: ${recentCount} songs, ${recentSinceSync} since last sync`);
+        console.log(`Remove recently played songs (${recentSinceSync} played since last sync)`);
         const removedSongs = await this.removePlayedTracksFromPlaylist(recentlyPlayed, lastSync);
         console.log('Add new saved songs');
         const newAddedSongs = await this.addNewSavedTracksToPlaylist(lastSync);
         writeFileSync(syncFile, `${new Date()}`);
         this.addedSongsSinceLastStats += newAddedSongs;
         this.removedSongsSinceLastStats += removedSongs;
+        // After the playlist work, so a slow Floppy never holds up the playlist.
+        if (this.floppyScrobbler) {
+            console.log(`Send recently played songs to Floppy (${recentCount} in recently played)`);
+            try {
+                await this.floppyScrobbler.submit(recentlyPlayed.items);
+            } catch (err: any) {
+                // Unsent plays are retried next run.
+                console.error('Failed to send plays to Floppy:', err?.message ?? err);
+            }
+        }
     }
 
     private async addNewSavedTracksToPlaylist(lastSync?: Date): Promise<number> {
@@ -179,7 +183,7 @@ export class PlaylistSyncService {
             await this.spotifyWebApi.removeTracksFromPlaylist(this.playlistId, playedIds);
         }
         const totalAfter = await this.spotifyWebApi.getPlaylistTracks(this.playlistId, { fields: 'total' });
-        console.log(`Removed ${totalBefore.body.total - totalAfter.body.total} played songs, with ${playedIds.length} played songs`);
+        console.log(`Removed ${totalBefore.body.total - totalAfter.body.total} songs from the playlist, from ${playedIds.length} played since last sync (${mySavedTracks.items.length} in recently played)`);
         this.removedSongs.forEach(removedSong => console.log('-', removedSong));
         return totalBefore.body.total - totalAfter.body.total;
     }

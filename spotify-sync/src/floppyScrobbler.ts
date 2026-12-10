@@ -2,8 +2,10 @@ import { readFileSync, writeFileSync } from 'fs';
 
 const lastSubmittedFile = '/data/floppyLastSubmitted.txt';
 
-// Floppy's ListenBrainz-compatible endpoint accepts at most 1000 listens per request.
-const MAX_LISTENS_PER_REQUEST = 1000;
+// Floppy records each listen while the request is open, looking it up on MusicBrainz
+// (1 request per second), so a new track can take several seconds. Sending one listen
+// per request keeps every request well within Floppy's web-server time limit.
+const REQUEST_TIMEOUT_MS = 3 * 60 * 1000;
 
 interface ListenBrainzListen {
     listened_at: number;
@@ -36,30 +38,49 @@ export class FloppyScrobbler {
             .sort((a, b) => a.listened_at - b.listened_at);
 
         if (listens.length === 0) {
-            console.log('Floppy: no new plays to send');
+            console.log(`Floppy: no new plays to send (${items.length} in recently played, all sent before)`);
             return 0;
         }
 
-        for (let i = 0; i < listens.length; i += MAX_LISTENS_PER_REQUEST) {
-            const batch = listens.slice(i, i + MAX_LISTENS_PER_REQUEST);
-            const response = await fetch(this.submitUrl, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Token ${this.token}`,
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({listen_type: 'import', payload: batch}),
-            });
-            if (!response.ok) {
-                const body = await response.text().catch(() => '');
-                throw new Error(`Floppy answered ${response.status}: ${body.slice(0, 300)}`);
+        console.log(`Floppy: sending ${listens.length} new plays (${items.length} in recently played)`);
+        let sent = 0;
+        for (const listen of listens) {
+            const label = `${listen.track_metadata.artist_name} - ${listen.track_metadata.track_name}`;
+            const started = Date.now();
+            let response: Response;
+            try {
+                response = await fetch(this.submitUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Token ${this.token}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({listen_type: 'single', payload: [listen]}),
+                    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+                });
+            } catch (err: any) {
+                // Timeout or Floppy unreachable: stop here, the rest is retried next run.
+                throw new Error(`could not send "${label}" (${err?.name === 'TimeoutError' ? 'timed out' : err?.message ?? err}); ${sent} of ${listens.length} sent, the rest is retried next run`);
             }
-            this.writeLastSubmitted(batch[batch.length - 1].listened_at);
+            const seconds = ((Date.now() - started) / 1000).toFixed(1);
+
+            if (response.ok) {
+                sent++;
+                console.log(`Floppy: [${sent}/${listens.length}] ${label} (${seconds}s)`);
+            } else {
+                const body = (await response.text().catch(() => '')).slice(0, 300);
+                const retryLater = response.status >= 500 || [401, 403, 408, 429].includes(response.status);
+                if (retryLater) {
+                    throw new Error(`Floppy answered ${response.status} for "${label}": ${body}; ${sent} of ${listens.length} sent, the rest is retried next run`);
+                }
+                // Floppy rejected this play itself; skip it so it doesn't block the plays after it.
+                console.error(`Floppy: skipped "${label}", Floppy answered ${response.status}: ${body}`);
+            }
+            this.writeLastSubmitted(listen.listened_at);
         }
 
-        console.log(`Floppy: sent ${listens.length} plays`);
-        listens.forEach(listen => console.log('-', listen.track_metadata.artist_name, '-', listen.track_metadata.track_name));
-        return listens.length;
+        console.log(`Floppy: done, sent ${sent} of ${listens.length} new plays (${items.length} in recently played)`);
+        return sent;
     }
 
     private readLastSubmitted(): number {

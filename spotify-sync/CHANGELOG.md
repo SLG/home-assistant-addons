@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v1.8.0
+
+Changes since `spotify-sync-v1.7.0`:
+
+- `0c24d88` — Handle slow API
+
 ## v1.7.0
 
 Changes since `spotify-sync-v1.6.0`:

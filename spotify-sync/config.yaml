@@ -1,6 +1,6 @@
 slug: slg_spotify_sync
 name: Spotify Sync
-version: 1.6.0
+version: 1.7.0
 url: https://github.com/SLG/home-assistant-addons
 stage: stable
 description: A tool for keeping a playlist up to date
@@ -23,10 +23,14 @@ options:
   redirect_uri:
   playlist_id:
   market:
+  floppy_url: ""
+  floppy_token: ""
 schema:
   client_id: str
   client_secret: str
   redirect_uri: str
   playlist_id: str
   market: str
+  floppy_url: str?
+  floppy_token: password?
 init: false

@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'fs';
 import SpotifyWebApi from 'spotify-web-api-node';
+import { FloppyScrobbler } from './floppyScrobbler';
 
 const syncFile = '/data/syncFile.txt';
 
@@ -15,7 +16,8 @@ export class PlaylistSyncService {
     private removedSongs: string[] = [];
     private removedSongsSinceLastStats = 0;
 
-    constructor(private spotifyWebApi: SpotifyWebApi, private playlistId: string, private market: string) {
+    constructor(private spotifyWebApi: SpotifyWebApi, private playlistId: string, private market: string,
+                private floppyScrobbler?: FloppyScrobbler) {
     }
 
     getStats(): Stats {
@@ -61,8 +63,18 @@ export class PlaylistSyncService {
         }
         console.log('Now', new Date());
         console.log('Last synced', lastSync);
+        const recentlyPlayed = (await this.spotifyWebApi.getMyRecentlyPlayedTracks({ limit: 50 })).body;
+        if (this.floppyScrobbler) {
+            console.log('Send recently played songs to Floppy');
+            try {
+                await this.floppyScrobbler.submit(recentlyPlayed.items);
+            } catch (err: any) {
+                // Never let a Floppy outage stop the playlist sync; unsent plays are retried next run.
+                console.error('Failed to send plays to Floppy', err?.message ?? err);
+            }
+        }
         console.log('Remove recently played songs');
-        const removedSongs = await this.removePlayedTracksFromPlaylist(lastSync);
+        const removedSongs = await this.removePlayedTracksFromPlaylist(recentlyPlayed, lastSync);
         console.log('Add new saved songs');
         const newAddedSongs = await this.addNewSavedTracksToPlaylist(lastSync);
         writeFileSync(syncFile, `${new Date()}`);
@@ -149,8 +161,7 @@ export class PlaylistSyncService {
         }
     }
 
-    private async removePlayedTracksFromPlaylist(lastSync?: Date): Promise<number> {
-        const mySavedTracks: SpotifyApi.UsersRecentlyPlayedTracksResponse = (await this.spotifyWebApi.getMyRecentlyPlayedTracks({ limit: 50 })).body;
+    private async removePlayedTracksFromPlaylist(mySavedTracks: SpotifyApi.UsersRecentlyPlayedTracksResponse, lastSync?: Date): Promise<number> {
         const playedTracks = mySavedTracks.items
             .filter(item => lastSync ? new Date(item.played_at) > lastSync : true);
 

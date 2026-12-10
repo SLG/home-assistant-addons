@@ -33,7 +33,21 @@ CLIENT_SECRET: the client_secret from your Spotify app
 REDIRECT_URI: the url where the application is running, e.g. http://localhost:8833
 PLAYLIST_ID: the id of the playlist that you want to have managed
 MARKET: the market key of your country, e.g. NL
+FLOPPY_URL: (optional) the address of your Floppy instance, e.g. http://192.168.1.10:8000
+FLOPPY_TOKEN: (optional) a Floppy app token, see below
 ```
+
+### Send your listening history to Floppy (optional)
+
+Every run, SpotifySync can also send your recently played songs to [Floppy](https://github.com/dannyvfilms/Floppy),
+using Floppy's ListenBrainz-compatible API. This gives you a full, free listening history.
+
+1. In Floppy, turn on music tracking, then create an app token in **Access & Tokens** and copy its secret.
+2. Fill in `floppy_url` and `floppy_token` in the add-on configuration and restart it.
+
+Spotify only remembers your last 50 played songs, so make sure the sync runs at least every hour (see below).
+Songs that were already sent are not sent again, and Floppy skips duplicates too. If Floppy is unreachable,
+the playlist sync still runs and the songs are sent on the next run.
 
 If you do not know your market, you can retrieve the list with the command
 found [here](https://developer.spotify.com/documentation/web-api/reference/#/operations/get-available-markets).

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v1.7.0
+
+- Optionally send recently played songs to Floppy through its ListenBrainz-compatible API (`floppy_url`, `floppy_token`).
+
 ## v1.6.0
 
 Changes since `spotify-sync-v1.5.0`:

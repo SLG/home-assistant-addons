@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import { readFileSync, writeFileSync } from 'fs';
 import SpotifyWebApi from 'spotify-web-api-node';
+import { FloppyScrobbler } from './floppyScrobbler';
 import { PlaylistSyncService } from './playlistSync';
 
 function requireEnv(name: string, value: string | undefined): string {
@@ -17,8 +18,16 @@ const redirectUri = requireEnv('REDIRECT_URI', process.env.REDIRECT_URI);
 const playlistId = requireEnv('PLAYLIST_ID', process.env.PLAYLIST_ID);
 const market = requireEnv('MARKET_ID', process.env.MARKET_ID);
 
+// Optional: send every play to Floppy as well (both must be set).
+const floppyUrl = process.env.FLOPPY_URL;
+const floppyToken = process.env.FLOPPY_TOKEN;
+const floppyScrobbler = floppyUrl && floppyToken ? new FloppyScrobbler(floppyUrl, floppyToken) : undefined;
+if (floppyScrobbler) {
+    console.log('Plays will be sent to Floppy at', floppyUrl);
+}
+
 const spotifyApi = new SpotifyWebApi({clientId, clientSecret, redirectUri});
-const playlistSyncService = new PlaylistSyncService(spotifyApi, playlistId, market);
+const playlistSyncService = new PlaylistSyncService(spotifyApi, playlistId, market, floppyScrobbler);
 
 let code: string | undefined;
 

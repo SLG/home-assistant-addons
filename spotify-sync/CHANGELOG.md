@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v1.9.0
+
+Changes since `spotify-sync-v1.8.0`:
+
+- `36c4621` — Another fix for the slow API
+
 ## v1.8.0
 
 Changes since `spotify-sync-v1.7.0`:

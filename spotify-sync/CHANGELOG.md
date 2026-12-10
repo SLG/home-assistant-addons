@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v1.7.0
+
+Changes since `spotify-sync-v1.6.0`:
+
+- `fd8b110` — Revert version bump
+- `4e9ef68` — Revert manual change to CHANGELOG.md
+- `ffaa03f` — Add optionally sending to Floppy for history keeping
+
 ## v1.6.0
 
 Changes since `spotify-sync-v1.5.0`:
